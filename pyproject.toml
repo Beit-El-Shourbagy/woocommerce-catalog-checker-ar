@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "woocommerce-catalog-checker-ar"
+version = "0.1.0"
+description = "Arabic-friendly checks for WooCommerce product export CSV files"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+keywords = ["woocommerce", "wordpress", "arabic", "ecommerce", "catalog", "csv"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Natural Language :: Arabic",
+  "Natural Language :: English",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business",
+]
+
+[project.urls]
+Homepage = "https://beit-el-shourbagy.github.io/woocommerce-catalog-checker-ar/"
+Repository = "https://github.com/Beit-El-Shourbagy/woocommerce-catalog-checker-ar"
+Issues = "https://github.com/Beit-El-Shourbagy/woocommerce-catalog-checker-ar/issues"
+
+[project.scripts]
+woocommerce-catalog-check = "woocommerce_catalog_checker_ar.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
