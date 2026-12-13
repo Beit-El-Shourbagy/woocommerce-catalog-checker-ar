@@ -1,0 +1,4 @@
+ID,Type,SKU,Name,Published,Short description,Description,In stock?,Stock,Weight (kg),Length (cm),Width (cm),Height (cm),Sale price,Regular price,Categories,Images
+1,simple,LAMP-001,أباجورة مكتب خشبية,1,أباجورة مكتب بإضاءة دافئة مناسبة للقراءة والعمل اليومي في المنزل والمكتب,وصف كامل للأباجورة الخشبية مع تفاصيل الخامة والمقاس ونوع اللمبة المناسبة وطريقة الاستخدام,1,10,2,20,20,45,,850,إضاءة > أباجورات,https://example.com/images/lamp-001.jpg
+2,simple,,نجفة كريستال,1,,,0,0,,,,,,,نجف,
+3,simple,LAMP-001,أباجورة مكتب خشبية,1,قصير,,1,5,1,10,10,10,,500,,
