@@ -1,3 +1,3 @@
 """Arabic-friendly checks for WooCommerce product exports."""
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
