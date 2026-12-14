@@ -66,6 +66,27 @@ class CheckerTests(unittest.TestCase):
         rows = load_rows(write_csv([GOOD], header=header))
         self.assertEqual(check_rows(rows), [])
 
+    def test_real_woocommerce_arabic_export_headers(self):
+        # Header names exactly as WooCommerce's Arabic exporter writes them
+        # (found by running the tool on a real store export: the regular
+        # price, SKU, published, stock, weight and dimension columns were
+        # silently ignored, producing false missing-price issues).
+        header = ["المعرف", "النوع", "رمز المنتج (SKU)", "الاسم", "تم النشر",
+                  "وصف قصير", "الوصف", "متوفر؟", "المخزون", "الوزن (كيلوجرام)",
+                  "الطول (سنتيميتر)", "العرض (سنتيميتر)", "الارتفاع (سنتيميتر)",
+                  "سعر التخفيض", "السعر الافتراضي", "التصنيفات", "الصور"]
+        rows = load_rows(write_csv([GOOD], header=header))
+        self.assertEqual(rows[0]["sku"], "A-1")
+        self.assertEqual(rows[0]["regular_price"], "100")
+        self.assertEqual(check_rows(rows), [])
+        # A published, out-of-stock product with no SKU is now caught.
+        bad = list(GOOD)
+        bad[2] = ""
+        bad[7] = "0"
+        found = [i.code for i in check_rows(load_rows(write_csv([bad], header=header)))]
+        self.assertIn("missing_sku", found)
+        self.assertIn("out_of_stock", found)
+
     def test_unreadable_file_raises(self):
         path = write_csv([["x"]], header=["foo"])
         with self.assertRaises(ValueError):
