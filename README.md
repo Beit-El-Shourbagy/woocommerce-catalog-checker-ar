@@ -3,13 +3,17 @@
 أداة مجانية مفتوحة المصدر تراجع ملف تصدير منتجات متجر WooCommerce (CSV) وتكتشف المشاكل التي تضعف المتجر قبل أن يراها العميل:
 
 - منتجات بلا سعر صالح
-- منتجات بلا صورة
+- منتجات بلا صورة، أو نفس الصورة مكررة في معرضها
 - منتجات بلا SKU أو SKU مكرر
 - منتجات بلا وصف أو بوصف قصير جدًا
 - منتجات بلا تصنيف
+- منتجات بلا علامة تجارية إن كان المتجر يستخدم العلامات أصلًا (متجر لا يستخدمها لا يُعلَّم على كل منتجاته)، وقيم GTIN/UPC/EAN/ISBN غير صالحة الطول أو رقم التحقق أو مكررة على أكثر من منتج
 - منتجات منشورة لكنها غير متوفرة أو مخزونها صفر
 - وزن أو مقاسات ناقصة (إن وجدت الأعمدة في التصدير)
-- أسماء منتجات مكررة
+- أسماء منتجات مكررة (المتغيرات مستثناة لأنها تحمل اسم المنتج الأب)
+- نفس اسم السمة مكرر في المنتج وظاهر للعميل مرتين (غالبًا سمة محلية وأخرى عالمية بنفس الاسم وبقيم متعارضة)، أو نفس القيمة مكررة داخل سمة واحدة
+- منتجات خارجية (اطلب السعر) بلا رابط خارجي، فزر الشراء لا يذهب لأي مكان (وهي مستثناة من فحص السعر لأن سعرها اختياري)
+- ملفات الاستيراد الجزئية (تحديث منتجات موجودة: ID أو SKU مع الأعمدة المعدَّلة فقط، مثل ID + الصور) تُفحص بالأعمدة الموجودة فيها بدل رفضها لغياب عمود الاسم، ويُكشف تكرار نفس معرف المنتج في الملف لأن الصف اللاحق يكتب فوق السابق عند الاستيراد
 
 تدعم الأداة أسماء الأعمدة العربية والإنجليزية في تصدير WooCommerce المدمج، وتعمل محليًا بالكامل دون إرسال أي بيانات.
 
@@ -28,7 +32,7 @@ woocommerce-catalog-check products.csv --format csv --output report.csv
 
 ## English
 
-An open-source, Arabic-friendly command-line tool that checks WooCommerce product export CSV files for missing prices, images, SKUs, descriptions, or categories, duplicate SKUs and product names, published-but-out-of-stock products, and missing weight or dimensions. It understands Arabic and English WooCommerce export headers and runs fully offline. See [README.en.md](README.en.md).
+An open-source, Arabic-friendly command-line tool that checks WooCommerce product export CSV files for missing prices, images, SKUs, descriptions, categories or brands, malformed or duplicate GTINs, duplicate SKUs, product names and attributes, published-but-out-of-stock products, and missing weight or dimensions. It understands Arabic and English WooCommerce export headers and runs fully offline. See [README.en.md](README.en.md).
 
 ## الترخيص
 
