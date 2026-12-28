@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.1.3
+
+- The Featured column («هل هي مميزة؟» / "Is featured?") is now read,
+  with a new `featured_not_purchasable` check: a featured product is
+  promoted in the storefront's featured spots, so it must actually be
+  buyable — published, visible, in stock and priced (or, for an
+  external product, carrying its external URL). Each reason is judged
+  only from columns the file actually carries, so a partial-update
+  file that merely sets the featured flag is not flagged on no
+  evidence, and a variable parent with no direct price is fine.
+  Found by running the tool on a real 4,751-product catalog: only 3
+  products were featured, and one of them was out of stock, so a
+  featured spot promoted a product nobody could buy; another
+  featured product is an external ask-for-price item with its
+  WhatsApp link and is correctly not flagged for having no price.
+- A partial-update file carrying only one price column no longer
+  flags every empty cell as a missing price. Found by running the
+  tool on a real 16-row partial import (ID + SKU + dimensions + Sale
+  price, setting one product's sale price): the 15 rows with an empty
+  Sale price were all reported as having no valid price, although the
+  file carries no Regular price column and those products' prices
+  live in the store. An empty cell in the single price column now
+  means no price is being set; a value that is present but invalid is
+  flagged as the new `invalid_price`, and a partial file carrying
+  both price columns empty still reports `missing_price`.
+- A file whose only recognised columns are the ID and SKU is now
+  refused instead of reported clean. Found by running the tool on a
+  real 9-row internal spec sheet (ID + SKU plus custom columns such
+  as «سقوط النجفة» and «ريموت كنترول»): nothing in it was checkable,
+  yet the tool said "checked 9 products, no problems" — a false clean
+  verdict on a file that is not a WooCommerce import at all. A
+  partial-update file must now carry at least one recognised column
+  beyond the identifiers; real partial imports (ID + SKU + height,
+  9 rows, and ID + SKU + width + height, 2 rows) still check cleanly.
+- The missing-dimensions check now only checks the dimension columns
+  the file actually carries. Found by running the tool on a real
+  21-row partial-update import file correcting width and height only
+  (ID + SKU + «العرض (سنتيميتر)» + «الارتفاع (سنتيميتر)»): every row
+  was flagged "missing dimensions: length" although the file never
+  claimed to carry a length column, burying any real problem in the
+  columns being updated. An empty or invalid value in a dimension
+  column that is present is still flagged, and a full export carrying
+  all three columns is checked exactly as before.
+- The Visibility column («إمكانية العرض في الكاتلوج») is now read,
+  with a new `published_hidden` check: a published product set to
+  "hidden" visibility is absent from both the shop catalog and
+  search, reachable only by direct link. Partial visibility
+  ("catalog" or "search" only) is a deliberate merchandising choice
+  and is not flagged, and neither is a draft or private product
+  being hidden. Found by running the tool on a real 4,751-product
+  catalog: 210 published, in-stock, priced products were hidden this
+  way and looked exactly like visible ones to the checker.
+- The Parent column («الأب») is now read, with two new checks:
+  `variation_value_not_in_parent` flags a variation whose attribute
+  value its parent product does not offer (a dead combination
+  customers cannot select), and `invalid_attribute_default` flags an
+  attribute default that is none of the attribute's values.
+  Variations name global attributes by taxonomy ("pa_اللون") and carry
+  values as URL-encoded term slugs ("دهبي-شامبين", "120-سم") while
+  parents list display names ("دهبي شامبين", "120 سم"), so values are
+  compared after decoding and folding slug separators; parents are
+  resolved by SKU or by the exporter's "id:NNN" reference, an empty
+  variation value ("any") stays legitimate, and a variation whose
+  parent row is not in the file is not flagged. Found by running the
+  tool on a real 4,751-product catalog: 3 variations sell a colour
+  their parent does not offer, hidden among 29 slug-spelled values
+  that do match once decoded.
+
 ## 0.1.2
 
 - The Brands and GTIN columns are now read, with three new checks:
