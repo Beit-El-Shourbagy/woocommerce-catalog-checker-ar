@@ -196,6 +196,63 @@ class CheckerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_rows(write_csv([["x"]], header=["Images"]))
 
+    def test_partial_update_dimensions_only_check_columns_present(self):
+        # Found by running the tool on a real partial-update import
+        # file carrying only ID, SKU, width and height (21 rows
+        # correcting two dimensions): every row was flagged
+        # "missing dimensions: length" although the file never claimed
+        # to carry a length column. Only the dimension columns present
+        # in the file may be checked, and an empty value in one of
+        # those is still flagged.
+        header = ["ID", "SKU", "العرض (سنتيميتر)", "الارتفاع (سنتيميتر)"]
+        rows = [["10", "A-10", "40", "60"],
+                ["11", "A-11", "", "60"]]
+        issues = check_rows(load_rows(write_csv(rows, header=header)))
+        found = [i.code for i in issues]
+        self.assertEqual(found, ["missing_dimensions"])
+        self.assertIn("width", issues[0].message_en)
+        self.assertNotIn("length", issues[0].message_en)
+
+    def test_partial_update_single_price_column_empty_is_not_missing_price(self):
+        # Found by running the tool on a real 16-row partial-update
+        # import (ID + SKU + dimensions + Sale price, where only one
+        # product's sale price was being set): the 15 rows with an
+        # empty Sale price were all flagged "no valid price", although
+        # the file carries no Regular price column at all — the
+        # products' prices live in the store, and an empty sale price
+        # means no sale price is being set, not that the product is
+        # unpriced. A value that is present but invalid is still
+        # flagged, and a partial file carrying both price columns
+        # empty still reports a missing price.
+        header = ["ID", "SKU", "Length (cm)", "Width (cm)", "Height (cm)",
+                  "Sale price"]
+        rows = [["10", "A-10", "60", "60", "100", ""],
+                ["11", "A-11", "60", "60", "100", "4950"],
+                ["12", "A-12", "60", "60", "100", "abc"],
+                ["13", "A-13", "60", "60", "100", "0"]]
+        found = [i.code for i in check_rows(load_rows(write_csv(rows, header=header)))]
+        self.assertEqual(found, ["invalid_price", "invalid_price"])
+        both = ["ID", "SKU", "Regular price", "Sale price"]
+        found = [i.code for i in check_rows(
+            load_rows(write_csv([["10", "A-10", "", ""]], header=both)))]
+        self.assertEqual(found, ["missing_price"])
+
+    def test_id_sku_with_only_unknown_columns_is_not_a_clean_check(self):
+        # Found by running the tool on a real 9-row internal spec sheet
+        # (ID + SKU + custom Arabic columns such as «سقوط النجفة» and
+        # «ريموت كنترول»): the only recognised columns were the ID and
+        # SKU, yet the tool reported "checked 9 products, no problems"
+        # although there was nothing checkable in the file — a false
+        # clean verdict on a file that is not a WooCommerce import at
+        # all. A partial-update file must carry at least one recognised
+        # column beyond the identifiers.
+        header = ["ID", "SKU", "سقوط النجفة", "ريموت كنترول"]
+        rows = [["10", "A-10", "قابل للتحكم حتى 100 سم", "لا"]]
+        with self.assertRaises(ValueError):
+            load_rows(write_csv(rows, header=header))
+        with self.assertRaises(ValueError):
+            load_rows(write_csv([["10", "A-10"]], header=["ID", "SKU"]))
+
     def test_missing_brand_and_invalid_gtin(self):
         # Found by running the tool on a real 4,751-product catalog: the
         # Brands column was not read at all, so 307 published, visible
@@ -235,6 +292,104 @@ class CheckerTests(unittest.TestCase):
         rows = load_rows(write_csv([branded], header=arabic))
         self.assertEqual(rows[0]["brands"], "لومينا")
         self.assertEqual(rows[0]["gtin"], "4006381333931")
+
+    def test_variation_value_not_in_parent_and_bad_default(self):
+        # Found by running the tool on a real catalog: variation rows
+        # name global attributes by taxonomy ("pa_اللون") and carry the
+        # value as a URL-encoded slug ("دهبي-شامبين") while the parent
+        # lists display names ("دهبي شامبين, ذهبي"), so a variation
+        # whose colour the parent does not offer at all was invisible.
+        header = HEADER + ["Parent", "Attribute 1 name",
+                           "Attribute 1 value(s)", "Attribute 1 default"]
+        parent = list(GOOD) + ["", "اللون", "دهبي شامبين, ذهبي", "دهبي-شامبين"]
+        parent[1] = "variable"
+        parent[14] = ""
+        ok = list(GOOD) + ["A-1", "pa_اللون", "دهبي-شامبين", ""]
+        ok[0], ok[1], ok[2] = "2", "variation", "A-1-C1"
+        bad = list(GOOD) + ["id:1", "pa_اللون", "%d8%a3%d8%b3%d9%88%d8%af", ""]
+        bad[0], bad[1], bad[2] = "3", "variation", "A-1-C2"
+        found = [i.code for i in check_rows(
+            load_rows(write_csv([parent, ok], header=header)))]
+        self.assertNotIn("variation_value_not_in_parent", found)
+        self.assertNotIn("invalid_attribute_default", found)
+        found = [i.code for i in check_rows(
+            load_rows(write_csv([parent, ok, bad], header=header)))]
+        self.assertEqual(found.count("variation_value_not_in_parent"), 1)
+        # A default that is none of the attribute's values preselects
+        # nothing in the storefront.
+        parent[20] = "فضي"
+        found = [i.code for i in check_rows(
+            load_rows(write_csv([parent, ok], header=header)))]
+        self.assertIn("invalid_attribute_default", found)
+
+    def test_published_but_hidden_from_catalog(self):
+        # Found by running the tool on a real 4,751-product catalog: the
+        # Visibility column was not read at all, so 210 published,
+        # in-stock, priced products set to "hidden" — absent from both
+        # the shop catalog and search, reachable only by direct link —
+        # looked exactly like visible ones to the checker.
+        header = HEADER + ["Visibility in catalog"]
+        hidden = list(GOOD) + ["hidden"]
+        found = [i.code for i in check_rows(load_rows(write_csv([hidden], header=header)))]
+        self.assertIn("published_hidden", found)
+        # Partial visibility is a deliberate merchandising choice.
+        for visibility in ("visible", "catalog", "search"):
+            row = list(GOOD) + [visibility]
+            found = [i.code for i in check_rows(load_rows(write_csv([row], header=header)))]
+            self.assertNotIn("published_hidden", found)
+        # A draft/private product being hidden is expected, not an issue.
+        draft = list(hidden)
+        draft[4] = "0"
+        found = [i.code for i in check_rows(load_rows(write_csv([draft], header=header)))]
+        self.assertNotIn("published_hidden", found)
+        # Arabic exporter header for the same column.
+        arabic = HEADER + ["إمكانية العرض في الكاتلوج"]
+        rows = load_rows(write_csv([hidden], header=arabic))
+        self.assertEqual(rows[0]["visibility"], "hidden")
+
+    def test_featured_product_must_be_purchasable(self):
+        # Found by running the tool on a real 4,751-product catalog: only
+        # 3 products were featured, and one of them was out of stock, so
+        # a featured spot promoted a product nobody could buy; another
+        # featured product is an external ask-for-price item with its
+        # WhatsApp link, correctly not flagged for having no price. The
+        # featured column was not read at all.
+        header = HEADER + ["Visibility in catalog", "Is featured?"]
+        good = list(GOOD) + ["visible", "1"]
+        found = [i.code for i in check_rows(load_rows(write_csv([good], header=header)))]
+        self.assertNotIn("featured_not_purchasable", found)
+        for mutate in (
+                lambda r: r.__setitem__(14, ""),          # no price
+                lambda r: r.__setitem__(7, "0"),          # out of stock
+                lambda r: r.__setitem__(17, "hidden"),    # hidden
+                lambda r: r.__setitem__(4, "0")):         # unpublished
+            row = list(good)
+            mutate(row)
+            found = [i.code for i in check_rows(load_rows(write_csv([row], header=header)))]
+            self.assertIn("featured_not_purchasable", found)
+        # A variable parent legitimately has no direct price; featured
+        # and in stock is fine. A non-featured broken product is only
+        # flagged by its own checks, not this one.
+        variable = list(good)
+        variable[1] = "variable"
+        variable[14] = ""
+        found = [i.code for i in check_rows(load_rows(write_csv([variable], header=header)))]
+        self.assertNotIn("featured_not_purchasable", found)
+        plain = list(good)
+        plain[18] = "0"
+        plain[14] = ""
+        found = [i.code for i in check_rows(load_rows(write_csv([plain], header=header)))]
+        self.assertNotIn("featured_not_purchasable", found)
+        # A partial-update file that only sets the featured flag carries
+        # no evidence the product is broken, so it is not flagged.
+        partial = [["10", "A-10", "1"]]
+        found = [i.code for i in check_rows(load_rows(
+            write_csv(partial, header=["ID", "SKU", "Is featured?"])))]
+        self.assertNotIn("featured_not_purchasable", found)
+        # Arabic exporter header for the same column.
+        arabic = HEADER + ["إمكانية العرض في الكاتلوج", "هل هي مميزة؟"]
+        rows = load_rows(write_csv([good], header=arabic))
+        self.assertEqual(rows[0]["featured"], "1")
 
     def test_unreadable_file_raises(self):
         path = write_csv([["x"]], header=["foo"])
